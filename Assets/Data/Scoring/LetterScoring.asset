@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd4ccc8dcaf084125b4b6a6377eefe0b, type: 3}
+  m_Name: LetterScoring
+  m_EditorClassIdentifier: ReelWords::ReelWords.Data.LetterScoring
+  scores:
+  - letter: 97
+    score: 1
+  - letter: 101
+    score: 1
+  - letter: 105
+    score: 1
+  - letter: 111
+    score: 1
+  - letter: 117
+    score: 1
+  - letter: 108
+    score: 1
+  - letter: 110
+    score: 1
+  - letter: 114
+    score: 1
+  - letter: 115
+    score: 1
+  - letter: 116
+    score: 1
+  - letter: 100
+    score: 2
+  - letter: 103
+    score: 2
+  - letter: 98
+    score: 3
+  - letter: 99
+    score: 3
+  - letter: 109
+    score: 3
+  - letter: 112
+    score: 3
+  - letter: 102
+    score: 4
+  - letter: 104
+    score: 4
+  - letter: 118
+    score: 4
+  - letter: 119
+    score: 4
+  - letter: 121
+    score: 4
+  - letter: 107
+    score: 5
+  - letter: 106
+    score: 8
+  - letter: 120
+    score: 8
+  - letter: 113
+    score: 10
+  - letter: 122
+    score: 10
