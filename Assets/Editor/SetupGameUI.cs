@@ -49,12 +49,12 @@ namespace ReelWords.Editor
 
             GetOrAddComponent<GraphicRaycaster>(canvasGO);
 
-            // 3. EventSystem — replace legacy StandaloneInputModule with InputSystemUIInputModule
+            // 3. EventSystem — replace legacy BaseInputModule components with InputSystemUIInputModule
             GameObject eventSystemGO = GetOrCreate("EventSystem");
-            // Remove StandaloneInputModule if present (legacy — incompatible with new Input System)
-            var standalone = eventSystemGO.GetComponent<StandaloneInputModule>();
-            if (standalone != null)
-                Object.DestroyImmediate(standalone);
+            // Remove any existing BaseInputModule subclasses (e.g. legacy StandaloneInputModule)
+            // that are incompatible with the new Input System.
+            foreach (var module in eventSystemGO.GetComponents<UnityEngine.EventSystems.BaseInputModule>())
+                Object.DestroyImmediate(module);
 
             GetOrAddComponent<UnityEngine.EventSystems.EventSystem>(eventSystemGO);
             GetOrAddComponent<InputSystemUIInputModule>(eventSystemGO);
