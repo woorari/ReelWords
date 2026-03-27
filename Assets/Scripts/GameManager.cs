@@ -247,6 +247,7 @@ namespace ReelWords
             if (!timerEnabled || IsGameOver) return;
 
             timeRemaining -= dt;
+            uiManager?.UpdateTimer(Mathf.Max(0f, timeRemaining));
 
             if (timeRemaining <= 0)
             {

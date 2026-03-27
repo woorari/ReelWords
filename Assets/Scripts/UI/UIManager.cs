@@ -157,6 +157,9 @@ namespace ReelWords.UI
         /// </summary>
         private void OnAnimationComplete()
         {
+            // Don't re-enable input if the game ended while the animation was playing.
+            if (gameManager != null && gameManager.IsGameOver) return;
+
             if (inputField != null)
             {
                 inputField.interactable = true;

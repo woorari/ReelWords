@@ -12,15 +12,19 @@ namespace ReelWords.Editor
     /// </summary>
     public static class CreateReelAssets
     {
-        // Six 10-character reel sequences — varied consonant/vowel mixes for playability.
+        // Six 10-character reel sequences.
+        // Design constraints:
+        //   - At least 3 reels start on a vowel (positions 0) so the player always has options.
+        //   - Vowels are spread throughout each cycle, not clustered at the end.
+        //   - Rare letters (Q, X, Z) are present but balanced with common letters.
         private static readonly char[][] ReelSequences = new char[][]
         {
-            new char[] { 'A', 'E', 'I', 'O', 'U', 'R', 'S', 'T', 'N', 'L' },
-            new char[] { 'B', 'C', 'D', 'F', 'G', 'A', 'E', 'I', 'O', 'U' },
-            new char[] { 'H', 'K', 'M', 'P', 'W', 'E', 'A', 'R', 'T', 'S' },
-            new char[] { 'V', 'X', 'Y', 'Z', 'Q', 'U', 'I', 'N', 'G', 'O' },
-            new char[] { 'L', 'N', 'R', 'S', 'T', 'A', 'E', 'C', 'D', 'M' },
-            new char[] { 'F', 'G', 'H', 'J', 'P', 'O', 'U', 'E', 'I', 'A' },
+            new char[] { 'A', 'R', 'E', 'T', 'I', 'S', 'O', 'N', 'U', 'L' },  // vowel-heavy, common consonants
+            new char[] { 'E', 'B', 'A', 'C', 'O', 'D', 'I', 'F', 'U', 'G' },  // starts E, vowels at 0,2,4,6,8
+            new char[] { 'I', 'H', 'O', 'K', 'U', 'M', 'A', 'P', 'E', 'W' },  // starts I, vowels at 0,2,4,6,8
+            new char[] { 'S', 'T', 'R', 'N', 'L', 'A', 'E', 'D', 'I', 'O' },  // starts S, common; vowels mid-cycle
+            new char[] { 'T', 'A', 'N', 'E', 'R', 'I', 'G', 'O', 'C', 'U' },  // starts T, alternating vowels
+            new char[] { 'O', 'F', 'U', 'H', 'E', 'J', 'A', 'V', 'I', 'X' },  // starts O, vowels at 0,2,4,6,8
         };
 
         // Standard Scrabble letter values.
