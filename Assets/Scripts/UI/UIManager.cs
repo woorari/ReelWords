@@ -1,14 +1,15 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ReelWords.UI
 {
     /// <summary>
     /// Drives the in-game HUD: reel letter displays, score/turn counters,
-    /// word input field, and error feedback.
+    /// word input field, error feedback, game-over panel, and timer display.
     ///
-    /// Depends on GameManager for word submission. All field wiring is done
-    /// in the Inspector (or via SetupGameUI editor script).
+    /// Depends on GameManager for word submission and state queries. All field
+    /// wiring is done in the Inspector (or via SetupGameUI editor script).
     ///
     /// Observability: ShowError / UpdateReelDisplay / UpdateScore / UpdateTurns
     /// are each single-line setters — their effects are immediately visible in
@@ -32,6 +33,16 @@ namespace ReelWords.UI
         [Tooltip("Optional: when wired, valid submissions play a slot-machine spin animation.")]
         [SerializeField] private ReelAnimator reelAnimator;
 
+        // ── Game-over panel fields ────────────────────────────────────────────────
+        [SerializeField] private GameObject gameOverPanel;
+        [SerializeField] private TextMeshProUGUI finalScoreText;
+        [SerializeField] private TextMeshProUGUI highScoreText;
+        [SerializeField] private Button playAgainButton;
+
+        // ── Timer display fields ──────────────────────────────────────────────────
+        [SerializeField] private TextMeshProUGUI timerText;
+        [SerializeField] private Toggle timerToggle;
+
         // ── Lifecycle ─────────────────────────────────────────────────────────────
 
         private void Start()
@@ -42,6 +53,10 @@ namespace ReelWords.UI
                 inputField.ActivateInputField();
             }
 
+            // Wire Play Again and timer toggle listeners
+            playAgainButton?.onClick.AddListener(OnPlayAgain);
+            timerToggle?.onValueChanged.AddListener(OnTimerToggleChanged);
+
             // Sync displays to initial GameManager state
             if (gameManager != null)
             {
@@ -51,6 +66,10 @@ namespace ReelWords.UI
             }
 
             ClearError();
+
+            // Ensure game-over panel and timer text start hidden
+            HideGameOver();
+            HideTimer();
         }
 
         // ── Event handler ─────────────────────────────────────────────────────────
@@ -80,6 +99,17 @@ namespace ReelWords.UI
                 // Score and turns update immediately — HUD reflects new state right away.
                 UpdateScore(gameManager.Score);
                 UpdateTurns(gameManager.TurnsRemaining);
+
+                // Check for game-over after a successful word submission.
+                if (gameManager.IsGameOver)
+                {
+                    ShowGameOver(gameManager.Score, gameManager.HighScore);
+
+                    // Clear input text and return — do not restore focus after game over.
+                    if (inputField != null)
+                        inputField.text = "";
+                    return;
+                }
 
                 if (reelAnimator != null)
                 {
@@ -134,6 +164,30 @@ namespace ReelWords.UI
             }
         }
 
+        // ── Button / toggle callbacks ─────────────────────────────────────────────
+
+        /// <summary>
+        /// Called when the Play Again button is pressed.
+        /// GameManager.ResetGame() calls HideGameOver() and refreshes all HUD displays.
+        /// </summary>
+        private void OnPlayAgain()
+        {
+            gameManager?.ResetGame();
+        }
+
+        /// <summary>
+        /// Called when the timer toggle changes state.
+        /// Notifies GameManager and shows/hides the timer display.
+        /// </summary>
+        private void OnTimerToggleChanged(bool isOn)
+        {
+            gameManager?.SetTimerEnabled(isOn);
+            if (isOn)
+                ShowTimer();
+            else
+                HideTimer();
+        }
+
         // ── Display updaters ──────────────────────────────────────────────────────
 
         /// <summary>Sets each reel label to its current face letter (upper-case).</summary>
@@ -176,36 +230,68 @@ namespace ReelWords.UI
                 errorText.text = "";
         }
 
-        // ── Game-over panel (fields and full implementation added in T02/T03) ─────
+        // ── Game-over panel ───────────────────────────────────────────────────────
 
         /// <summary>
-        /// Shows the game-over overlay with final score and high score.
-        /// Full implementation (panel activation, text) is wired in T02.
+        /// Shows the game-over overlay with final score and high score,
+        /// and disables input so the player cannot submit more words.
         /// </summary>
         public void ShowGameOver(int score, int highScore)
         {
-            // Stub — panel fields and body implemented in T02.
+            if (gameOverPanel != null)
+                gameOverPanel.SetActive(true);
+
+            if (finalScoreText != null)
+                finalScoreText.text = $"Score: {score}";
+
+            if (highScoreText != null)
+                highScoreText.text = $"High Score: {highScore}";
+
+            SetInputInteractable(false);
+
             Debug.Log($"[UIManager] ShowGameOver — score {score}, highScore {highScore}");
         }
 
         /// <summary>
-        /// Hides the game-over overlay and re-enables input.
-        /// Full implementation wired in T02.
+        /// Hides the game-over overlay, re-enables input, and returns keyboard
+        /// focus to the input field so the player can start a new game immediately.
         /// </summary>
         public void HideGameOver()
         {
-            // Stub — implemented in T02.
+            if (gameOverPanel != null)
+                gameOverPanel.SetActive(false);
+
+            SetInputInteractable(true);
+            inputField?.ActivateInputField();
+
             Debug.Log("[UIManager] HideGameOver");
         }
 
+        // ── Timer display ─────────────────────────────────────────────────────────
+
         /// <summary>
-        /// Updates the countdown timer display.
-        /// Full implementation (timerText field) wired in T02.
+        /// Updates the countdown timer label to the ceiling of <paramref name="seconds"/>.
+        /// No-ops when timerText is not wired.
         /// </summary>
         public void UpdateTimer(float seconds)
         {
-            // Stub — implemented in T02.
+            if (timerText != null)
+                timerText.text = $"{Mathf.CeilToInt(seconds)}";
         }
+
+        /// <summary>Makes the timer text visible.</summary>
+        public void ShowTimer()
+        {
+            timerText?.gameObject.SetActive(true);
+        }
+
+        /// <summary>Hides the timer text (shown only when timer mode is active).</summary>
+        public void HideTimer()
+        {
+            timerText?.gameObject.SetActive(false);
+        }
+
+        // ── Input interactability ─────────────────────────────────────────────────
 
         /// <summary>
         /// Enables or disables the word-input field.
