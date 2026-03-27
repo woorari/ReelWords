@@ -312,9 +312,14 @@ namespace ReelWords.Tests.Editor
             Assert.AreEqual(10, _gm.TurnsRemaining, "Turns should reset to 10");
             Assert.AreEqual(0, _gm.Score, "Score should reset to 0");
 
+            // Reel indices are randomised on reset — verify they are all within valid range
+            // rather than checking for a specific value.
             int[] indices = _gm.GetReelIndicesForTesting();
-            foreach (int idx in indices)
-                Assert.AreEqual(0, idx, "All reel indices should reset to 0");
+            for (int i = 0; i < indices.Length; i++)
+            {
+                Assert.GreaterOrEqual(indices[i], 0, $"Reel {i} index should be >= 0");
+                Assert.Less(indices[i], 10, $"Reel {i} index should be < reel length (10)");
+            }
         }
 
         // ── New tests: game-over, high-score, and timer ───────────────────────────

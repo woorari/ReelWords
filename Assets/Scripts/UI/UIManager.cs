@@ -43,6 +43,10 @@ namespace ReelWords.UI
         [SerializeField] private TextMeshProUGUI timerText;
         [SerializeField] private Toggle timerToggle;
 
+        // ── Hint fields ───────────────────────────────────────────────────────────
+        [SerializeField] private Button hintButton;
+        [SerializeField] private TextMeshProUGUI hintText;
+
         // ── Lifecycle ─────────────────────────────────────────────────────────────
 
         private void Start()
@@ -53,8 +57,9 @@ namespace ReelWords.UI
                 inputField.ActivateInputField();
             }
 
-            // Wire Play Again and timer toggle listeners
+            // Wire Play Again, hint, and timer toggle listeners
             playAgainButton?.onClick.AddListener(OnPlayAgain);
+            hintButton?.onClick.AddListener(OnHintRequested);
             timerToggle?.onValueChanged.AddListener(OnTimerToggleChanged);
 
             // Sync displays to initial GameManager state
@@ -98,6 +103,7 @@ namespace ReelWords.UI
             if (gameManager == null) return;
 
             ClearError();
+            ClearHint();
 
             // Capture the letters currently shown BEFORE advancing the reel state.
             char[] oldLetters = gameManager.GetCurrentReelLetters();
@@ -181,6 +187,19 @@ namespace ReelWords.UI
 
         // ── Button / toggle callbacks ─────────────────────────────────────────────
 
+        private void OnHintRequested()
+        {
+            if (gameManager == null) return;
+            ClearError();
+            var (success, hint) = gameManager.GetHint();
+            if (success)
+            {
+                if (hintText != null)
+                    hintText.text = hint;
+                UpdateTurns(gameManager.TurnsRemaining);
+            }
+        }
+
         /// <summary>
         /// Called when the Play Again button is pressed.
         /// GameManager.ResetGame() calls HideGameOver() and refreshes all HUD displays.
@@ -188,6 +207,7 @@ namespace ReelWords.UI
         private void OnPlayAgain()
         {
             gameManager?.ResetGame();
+            ClearHint();
         }
 
         /// <summary>
@@ -221,14 +241,14 @@ namespace ReelWords.UI
         public void UpdateScore(int score)
         {
             if (scoreText != null)
-                scoreText.text = $"Score: {score}";
+                scoreText.text = $"SCORE: {score}";
         }
 
         /// <summary>Updates the turns-remaining label.</summary>
         public void UpdateTurns(int turns)
         {
             if (turnsText != null)
-                turnsText.text = $"Turns: {turns}";
+                turnsText.text = $"TURNS: {turns}";
         }
 
         /// <summary>Shows a validation error in red.</summary>
@@ -236,6 +256,13 @@ namespace ReelWords.UI
         {
             if (errorText != null)
                 errorText.text = message;
+        }
+
+        /// <summary>Clears the hint display.</summary>
+        public void ClearHint()
+        {
+            if (hintText != null)
+                hintText.text = "";
         }
 
         /// <summary>Clears any displayed error message.</summary>
@@ -257,10 +284,10 @@ namespace ReelWords.UI
                 gameOverPanel.SetActive(true);
 
             if (finalScoreText != null)
-                finalScoreText.text = $"Score: {score}";
+                finalScoreText.text = $"SCORE: {score}";
 
             if (highScoreText != null)
-                highScoreText.text = $"High Score: {highScore}";
+                highScoreText.text = $"HIGH SCORE: {highScore}";
 
             SetInputInteractable(false);
 

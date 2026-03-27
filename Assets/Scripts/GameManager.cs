@@ -58,6 +58,9 @@ namespace ReelWords
             if (reelIndices == null && reels != null)
                 reelIndices = new int[reels.Length];
 
+            // Randomise starting positions so each session begins with a different set of letters.
+            RandomiseReelIndices();
+
             // Load persisted high score
             highScore = PlayerPrefs.GetInt("HighScore", 0);
 
@@ -206,6 +209,7 @@ namespace ReelWords
         {
             if (reelIndices != null)
                 System.Array.Clear(reelIndices, 0, reelIndices.Length);
+            RandomiseReelIndices();
             score = 0;
             turnsRemaining = 10;
             timeRemaining = timerDuration;
@@ -224,7 +228,53 @@ namespace ReelWords
             Debug.Log("[GameManager] ResetGame called — state restored to initial.");
         }
 
-        // ── Timer subsystem ───────────────────────────────────────────────────────
+        /// <summary>
+        /// Consumes one turn and returns a hint string of the form
+        /// "N letter word starting with X", or "No words found" if the trie
+        /// finds nothing from the current reel faces.
+        /// Returns (false, "Game over") without consuming a turn when IsGameOver.
+        /// </summary>
+        public (bool success, string hint) GetHint()
+        {
+            if (IsGameOver)
+                return (false, "Game over");
+
+            // Find all words formable from the current reel faces.
+            var candidates = new System.Collections.Generic.List<string>();
+            if (validator != null)
+                validator.Trie.FindWordsFromLetters(GetCurrentReelLetters(), candidates);
+
+            // Consume the turn regardless of whether a word was found.
+            turnsRemaining--;
+            timeRemaining = timerDuration;
+
+            uiManager?.UpdateTurns(turnsRemaining);
+
+            if (IsGameOver)
+            {
+                if (score > highScore)
+                {
+                    highScore = score;
+                    PlayerPrefs.SetInt("HighScore", highScore);
+                    PlayerPrefs.Save();
+                }
+                uiManager?.SetInputInteractable(false);
+                uiManager?.ShowGameOver(score, highScore);
+                return (true, "No words found");
+            }
+
+            if (candidates.Count == 0)
+            {
+                Debug.Log("[GameManager] GetHint: no words found from current letters");
+                return (true, "No words found");
+            }
+
+            // Pick a random candidate and reveal only length + first letter.
+            string word = candidates[Random.Range(0, candidates.Count)];
+            string hint = $"{word.Length} letter word starting with '{char.ToUpper(word[0])}'";
+            Debug.Log($"[GameManager] GetHint: '{word}' → hint '{hint}'");
+            return (true, hint);
+        }
 
         /// <summary>
         /// Enables or disables the per-turn countdown timer.
@@ -289,6 +339,69 @@ namespace ReelWords
         }
 
         // ── Test-only internal helpers ────────────────────────────────────────────
+
+        private void RandomiseReelIndices()
+        {
+            if (reels == null || reelIndices == null) return;
+
+            const string Vowels = "aeiouAEIOU";
+
+            // Randomise all reels freely first.
+            for (int i = 0; i < reelIndices.Length; i++)
+            {
+                if (reels[i] != null && reels[i].Length > 0)
+                    reelIndices[i] = Random.Range(0, reels[i].Length);
+            }
+
+            // Count how many reels are currently showing a vowel.
+            int vowelCount = 0;
+            for (int i = 0; i < reelIndices.Length; i++)
+            {
+                if (reels[i] != null && reels[i].Length > 0
+                    && Vowels.IndexOf(reels[i].characters[reelIndices[i]]) >= 0)
+                    vowelCount++;
+            }
+
+            // ── Too few vowels (0): force one reel onto a vowel ───────────────────
+            if (vowelCount == 0)
+            {
+                for (int i = 0; i < reelIndices.Length; i++)
+                {
+                    if (reels[i] == null || reels[i].Length == 0) continue;
+                    for (int j = 0; j < reels[i].Length; j++)
+                    {
+                        if (Vowels.IndexOf(reels[i].characters[j]) >= 0)
+                        {
+                            reelIndices[i] = j;
+                            return;
+                        }
+                    }
+                }
+                return;
+            }
+
+            // ── Too many vowels (> 3): flip excess vowel-reels to consonants ──────
+            if (vowelCount > 3)
+            {
+                int excess = vowelCount - 3;
+                for (int i = 0; i < reelIndices.Length && excess > 0; i++)
+                {
+                    if (reels[i] == null || reels[i].Length == 0) continue;
+                    if (Vowels.IndexOf(reels[i].characters[reelIndices[i]]) < 0) continue;
+
+                    // Find a consonant position on this reel.
+                    for (int j = 0; j < reels[i].Length; j++)
+                    {
+                        if (Vowels.IndexOf(reels[i].characters[j]) < 0)
+                        {
+                            reelIndices[i] = j;
+                            excess--;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
 
         /// <summary>
         /// Wires a WordValidator directly — used by editor tests where Inspector

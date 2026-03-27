@@ -18,6 +18,9 @@ namespace ReelWords
     {
         internal Trie _trie;
 
+        /// <summary>Exposes the trie for word-finding operations (e.g. hint generation).</summary>
+        public Trie Trie => _trie;
+
         private void Start()
         {
             TextAsset asset = Resources.Load<TextAsset>("WordList");
