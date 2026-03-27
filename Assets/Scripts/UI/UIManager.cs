@@ -72,6 +72,18 @@ namespace ReelWords.UI
             HideTimer();
         }
 
+        private void Update()
+        {
+            // Safety net: if the game is over (e.g. timer expired) but the panel
+            // is not visible yet, show it. This catches any path where ShowGameOver
+            // was not called or the call was lost.
+            if (gameManager != null && gameManager.IsGameOver
+                && gameOverPanel != null && !gameOverPanel.activeSelf)
+            {
+                ShowGameOver(gameManager.Score, gameManager.HighScore);
+            }
+        }
+
         // ── Event handler ─────────────────────────────────────────────────────────
 
         /// <summary>

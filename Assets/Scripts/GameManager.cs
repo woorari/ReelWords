@@ -275,11 +275,16 @@ namespace ReelWords
             }
 
             uiManager?.UpdateTurns(turnsRemaining);
-            uiManager?.UpdateTimer(timeRemaining);
 
             if (IsGameOver)
             {
+                uiManager?.SetInputInteractable(false);
                 uiManager?.ShowGameOver(score, highScore);
+            }
+            else
+            {
+                // Reset the timer display for the next turn.
+                uiManager?.UpdateTimer(timeRemaining);
             }
         }
 
