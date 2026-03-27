@@ -73,20 +73,49 @@ namespace ReelWords.Editor
             // Ensure Image background for LayoutGroup (optional, helps resize)
             // Not required — just leave plain.
 
-            var reelLabelObjects = new TextMeshProUGUI[6];
+            var reelLabelObjects   = new TextMeshProUGUI[6];  // OutgoingLabel per reel
+            var outgoingLabelObjects = new TextMeshProUGUI[6];
+            var incomingLabelObjects = new TextMeshProUGUI[6];
+            var slotRectObjects      = new RectTransform[6];
+
             for (int i = 0; i < 6; i++)
             {
-                string labelName = $"Reel{i + 1}Label";
-                GameObject labelGO = GetOrCreateChild(reelRowGO, labelName);
-                SetRectTransform(labelGO, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                // ── Reel{N}Slot — RectMask2D clip container ─────────────────────
+                string slotName = $"Reel{i + 1}Slot";
+                GameObject slotGO = GetOrCreateChild(reelRowGO, slotName);
+                SetRectTransform(slotGO, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                                  new Vector2(0, 0), new Vector2(120, 80));
+                GetOrAddComponent<RectMask2D>(slotGO);
 
-                TextMeshProUGUI tmp = GetOrAddComponent<TextMeshProUGUI>(labelGO);
-                tmp.text = ReelStartLetters[i].ToString().ToUpper();
-                tmp.fontSize = 48;
-                tmp.alignment = TextAlignmentOptions.Center;
-                tmp.color = Color.white;
-                reelLabelObjects[i] = tmp;
+                // Transparent Image required for RectMask2D to clip children correctly.
+                Image slotImage = GetOrAddComponent<Image>(slotGO);
+                slotImage.color = new Color(0, 0, 0, 0);
+
+                slotRectObjects[i] = slotGO.GetComponent<RectTransform>();
+
+                // ── OutgoingLabel — primary visible letter ──────────────────────
+                GameObject outGO = GetOrCreateChild(slotGO, "OutgoingLabel");
+                SetRectTransform(outGO, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                                 new Vector2(0, 0), new Vector2(120, 80));
+                TextMeshProUGUI outTMP = GetOrAddComponent<TextMeshProUGUI>(outGO);
+                outTMP.text = ReelStartLetters[i].ToString().ToUpper();
+                outTMP.fontSize = 48;
+                outTMP.alignment = TextAlignmentOptions.Center;
+                outTMP.color = Color.white;
+
+                // ── IncomingLabel — next letter, starts below the clip window ───
+                GameObject inGO = GetOrCreateChild(slotGO, "IncomingLabel");
+                SetRectTransform(inGO, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                                 new Vector2(0, -80), new Vector2(120, 80));
+                TextMeshProUGUI inTMP = GetOrAddComponent<TextMeshProUGUI>(inGO);
+                inTMP.text = "";
+                inTMP.fontSize = 48;
+                inTMP.alignment = TextAlignmentOptions.Center;
+                inTMP.color = Color.white;
+
+                reelLabelObjects[i]    = outTMP;   // used by UIManager.reelLabels
+                outgoingLabelObjects[i] = outTMP;
+                incomingLabelObjects[i] = inTMP;
             }
 
             // 5. InputField (TMP_InputField) ───────────────────────────────────────
@@ -186,6 +215,38 @@ namespace ReelWords.Editor
                 so.FindProperty("scoreText").objectReferenceValue = scoreText;
                 so.FindProperty("turnsText").objectReferenceValue = turnsText;
                 so.FindProperty("errorText").objectReferenceValue = errorText;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // 11b. ReelAnimator GameObject ─────────────────────────────────────────
+            GameObject reelAnimGO = GetOrCreate("ReelAnimator");
+            ReelAnimator reelAnimator = GetOrAddComponent<ReelAnimator>(reelAnimGO);
+
+            // Wire ReelAnimator serialised fields (outgoingLabels, incomingLabels, slotRects).
+            using (var so = new SerializedObject(reelAnimator))
+            {
+                SerializedProperty outProp = so.FindProperty("outgoingLabels");
+                outProp.arraySize = 6;
+                for (int i = 0; i < 6; i++)
+                    outProp.GetArrayElementAtIndex(i).objectReferenceValue = outgoingLabelObjects[i];
+
+                SerializedProperty inProp = so.FindProperty("incomingLabels");
+                inProp.arraySize = 6;
+                for (int i = 0; i < 6; i++)
+                    inProp.GetArrayElementAtIndex(i).objectReferenceValue = incomingLabelObjects[i];
+
+                SerializedProperty slotProp = so.FindProperty("slotRects");
+                slotProp.arraySize = 6;
+                for (int i = 0; i < 6; i++)
+                    slotProp.GetArrayElementAtIndex(i).objectReferenceValue = slotRectObjects[i];
+
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // Wire UIManager.reelAnimator to the ReelAnimator component.
+            using (var so = new SerializedObject(uiManager))
+            {
+                so.FindProperty("reelAnimator").objectReferenceValue = reelAnimator;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
