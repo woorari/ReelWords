@@ -192,6 +192,9 @@ namespace ReelWords.Editor
             // 12. Wire GameManager fields via SerializedObject ─────────────────────
             using (var so = new SerializedObject(gameManager))
             {
+                // UIManager reference
+                so.FindProperty("uiManager").objectReferenceValue = uiManager;
+
                 // Reel assets
                 SerializedProperty reelsProp = so.FindProperty("reels");
                 reelsProp.arraySize = 6;

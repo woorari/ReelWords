@@ -13,6 +13,7 @@ namespace ReelWords
     /// Logs build time to the Unity Console so it is visible in Play mode and
     /// to any editor tool that triggers Start().
     /// </summary>
+    [DefaultExecutionOrder(-100)]
     public class WordValidator : MonoBehaviour
     {
         internal Trie _trie;

@@ -1,5 +1,6 @@
 using UnityEngine;
 using ReelWords.Data;
+using ReelWords.UI;
 using ReelWords.Validation;
 
 namespace ReelWords
@@ -8,14 +9,15 @@ namespace ReelWords
     /// Orchestrates the core game loop: word validation, reel advancement, scoring,
     /// and turn tracking. Contains no UI dependencies — all state is exposed via
     /// properties and a return-value API so UIManager can drive the display.
+    /// Execution order 0 (default): runs after WordValidator (-100) builds the trie.
     /// </summary>
-    [DefaultExecutionOrder(10)]
     public class GameManager : MonoBehaviour
     {
         // ── Serialised fields (wired in Inspector) ────────────────────────────────
         [SerializeField] private ReelData[] reels;
         [SerializeField] private LetterScoring scoring;
         [SerializeField] private WordValidator validator;
+        [SerializeField] private UIManager uiManager;
 
         // ── Runtime state ─────────────────────────────────────────────────────────
         private int[] reelIndices;
@@ -33,6 +35,22 @@ namespace ReelWords
         {
             if (reels != null)
                 reelIndices = new int[reels.Length];
+        }
+
+        private void Start()
+        {
+            // Ensure reelIndices is initialised even if Awake was skipped (e.g. domain reload)
+            if (reelIndices == null && reels != null)
+                reelIndices = new int[reels.Length];
+
+            if (uiManager != null)
+            {
+                uiManager.UpdateReelDisplay(GetCurrentReelLetters());
+                uiManager.UpdateScore(score);
+                uiManager.UpdateTurns(turnsRemaining);
+            }
+
+            Debug.Log($"[GameManager] game started — {turnsRemaining} turns, {reels?.Length ?? 0} reels");
         }
 
         // ── Public API ────────────────────────────────────────────────────────────
