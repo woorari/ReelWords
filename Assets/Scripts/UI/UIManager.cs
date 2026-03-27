@@ -13,6 +13,11 @@ namespace ReelWords.UI
     /// Observability: ShowError / UpdateReelDisplay / UpdateScore / UpdateTurns
     /// are each single-line setters — their effects are immediately visible in
     /// the scene Inspector during Play mode.
+    ///
+    /// Animation: when reelAnimator is wired in the Inspector, valid word
+    /// submissions trigger a slot-machine spin on changed reels; input is
+    /// disabled during animation and re-enabled via OnAnimationComplete.
+    /// If reelAnimator is null the game falls back to instant display updates.
     /// </summary>
     public class UIManager : MonoBehaviour
     {
@@ -23,6 +28,9 @@ namespace ReelWords.UI
         [SerializeField] private TextMeshProUGUI scoreText;
         [SerializeField] private TextMeshProUGUI turnsText;
         [SerializeField] private TextMeshProUGUI errorText;
+
+        [Tooltip("Optional: when wired, valid submissions play a slot-machine spin animation.")]
+        [SerializeField] private ReelAnimator reelAnimator;
 
         // ── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -50,6 +58,9 @@ namespace ReelWords.UI
         /// <summary>
         /// Called when the player presses Enter in the TMP_InputField.
         /// Delegates to GameManager, then updates all HUD elements.
+        /// On success, if reelAnimator is wired, plays the spin animation and
+        /// defers UpdateReelDisplay to the animation's onComplete callback;
+        /// otherwise updates the display immediately.
         /// </summary>
         private void OnWordSubmitted(string word)
         {
@@ -57,23 +68,68 @@ namespace ReelWords.UI
 
             ClearError();
 
+            // Capture the letters currently shown BEFORE advancing the reel state.
+            char[] oldLetters = gameManager.GetCurrentReelLetters();
+
             var (success, errorMessage, wordScore) = gameManager.TrySubmitWord(word);
 
             if (success)
             {
-                UpdateReelDisplay(gameManager.GetCurrentReelLetters());
+                char[] newLetters = gameManager.GetCurrentReelLetters();
+
+                // Score and turns update immediately — HUD reflects new state right away.
                 UpdateScore(gameManager.Score);
                 UpdateTurns(gameManager.TurnsRemaining);
+
+                if (reelAnimator != null)
+                {
+                    // Compute which reels actually changed letter after the word was accepted.
+                    bool[] reelsToAnimate = new bool[oldLetters.Length];
+                    for (int i = 0; i < oldLetters.Length; i++)
+                        reelsToAnimate[i] = newLetters != null
+                                            && i < newLetters.Length
+                                            && oldLetters[i] != newLetters[i];
+
+                    // Disable input during animation.
+                    if (inputField != null)
+                        inputField.interactable = false;
+
+                    reelAnimator.PlaySpinAnimation(reelsToAnimate, oldLetters, newLetters, OnAnimationComplete);
+                }
+                else
+                {
+                    // Fallback: no animator wired — update display instantly.
+                    UpdateReelDisplay(newLetters);
+                }
             }
             else
             {
                 ShowError(errorMessage);
             }
 
-            // Clear input and restore focus regardless of outcome
+            // Clear input text regardless of outcome.
+            // (Focus is restored either immediately below or via OnAnimationComplete.)
+            if (inputField != null)
+                inputField.text = "";
+
+            // Restore focus immediately only when not waiting for animation.
+            if (success && reelAnimator != null) return;
+
+            if (inputField != null)
+                inputField.ActivateInputField();
+        }
+
+        // ── Animation callback ────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Invoked by ReelAnimator when all animated reels have finished spinning.
+        /// Re-enables the input field and restores keyboard focus.
+        /// </summary>
+        private void OnAnimationComplete()
+        {
             if (inputField != null)
             {
-                inputField.text = "";
+                inputField.interactable = true;
                 inputField.ActivateInputField();
             }
         }
