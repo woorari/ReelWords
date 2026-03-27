@@ -53,6 +53,7 @@ namespace ReelWords.Tests.Editor
         [TearDown]
         public void TearDown()
         {
+            PlayerPrefs.DeleteKey("HighScore");
             Object.DestroyImmediate(_go);
         }
 
@@ -97,6 +98,41 @@ namespace ReelWords.Tests.Editor
                 };
             }
             return ls;
+        }
+
+        /// <summary>
+        /// Builds a GameManager pre-wired to play exactly <paramref name="turns"/>
+        /// turns (default 10) before game-over, using the two-letter word "ca"
+        /// repeated. Each reel holds 12 chars so the index never wraps to an
+        /// unavailable position during the test run.
+        /// </summary>
+        private GameManager BuildGameOverReadyGM(int turns = 10)
+        {
+            // Two reels, each with 12 chars so "ca" can be submitted 10+ times.
+            char[] cReel = new char[12];
+            char[] aReel = new char[12];
+            for (int i = 0; i < 12; i++) { cReel[i] = 'C'; aReel[i] = 'A'; }
+
+            var reelC = ScriptableObject.CreateInstance<ReelData>();
+            reelC.characters = cReel;
+            var reelA = ScriptableObject.CreateInstance<ReelData>();
+            reelA.characters = aReel;
+
+            var go = new GameObject("TestGM_GO");
+            var validator = go.AddComponent<WordValidator>();
+            validator.InitialiseFromWords(new[] { "ca" });
+
+            var gm = go.AddComponent<GameManager>();
+            gm.SetValidatorForTesting(validator);
+            gm.SetReelDataForTesting(new[] { reelC, reelA }, BuildDefaultScoring());
+            return gm;
+        }
+
+        /// <summary>Submits "ca" exactly <paramref name="times"/> using the supplied manager.</summary>
+        private static void SubmitCaTimes(GameManager gm, int times)
+        {
+            for (int i = 0; i < times; i++)
+                gm.TrySubmitWord("ca");
         }
 
         // ── Tests ─────────────────────────────────────────────────────────────────
@@ -279,6 +315,121 @@ namespace ReelWords.Tests.Editor
             int[] indices = _gm.GetReelIndicesForTesting();
             foreach (int idx in indices)
                 Assert.AreEqual(0, idx, "All reel indices should reset to 0");
+        }
+
+        // ── New tests: game-over, high-score, and timer ───────────────────────────
+
+        [Test]
+        public void GameOver_After10Submissions_IsGameOverTrue()
+        {
+            GameManager gm = BuildGameOverReadyGM();
+            SubmitCaTimes(gm, 10);
+
+            Assert.IsTrue(gm.IsGameOver, "IsGameOver should be true after 10 submissions");
+            Assert.AreEqual(0, gm.TurnsRemaining, "TurnsRemaining should be 0");
+
+            Object.DestroyImmediate(gm.gameObject);
+        }
+
+        [Test]
+        public void GameOver_EleventhSubmission_Rejected()
+        {
+            GameManager gm = BuildGameOverReadyGM();
+            SubmitCaTimes(gm, 10);
+            Assert.IsTrue(gm.IsGameOver, "Pre-condition: game is over");
+
+            var (success, errorMessage, wordScore) = gm.TrySubmitWord("ca");
+
+            Assert.IsFalse(success, "11th submission should be rejected");
+            Assert.AreEqual("Game over", errorMessage);
+            Assert.AreEqual(0, wordScore);
+            Assert.AreEqual(0, gm.TurnsRemaining, "Turns should not go below 0");
+
+            Object.DestroyImmediate(gm.gameObject);
+        }
+
+        [Test]
+        public void HighScore_SavedWhenScoreExceedsPrior()
+        {
+            // Each "ca" scores 2 points (c=1, a=1); 10 turns = 20 points > 5
+            PlayerPrefs.SetInt("HighScore", 5);
+            PlayerPrefs.Save();
+
+            GameManager gm = BuildGameOverReadyGM();
+            SubmitCaTimes(gm, 10);
+
+            Assert.IsTrue(gm.IsGameOver, "Pre-condition: game over");
+            Assert.Greater(PlayerPrefs.GetInt("HighScore"), 5, "High score should be updated beyond the old value of 5");
+
+            Object.DestroyImmediate(gm.gameObject);
+        }
+
+        [Test]
+        public void HighScore_NotSavedWhenScoreDoesNotExceed()
+        {
+            PlayerPrefs.SetInt("HighScore", 9999);
+            PlayerPrefs.Save();
+
+            GameManager gm = BuildGameOverReadyGM();
+            SubmitCaTimes(gm, 10);
+
+            Assert.IsTrue(gm.IsGameOver, "Pre-condition: game over");
+            Assert.AreEqual(9999, PlayerPrefs.GetInt("HighScore"), "High score should remain unchanged when current score is lower");
+
+            Object.DestroyImmediate(gm.gameObject);
+        }
+
+        [Test]
+        public void Timer_TickReducesTimeRemaining()
+        {
+            _gm.SetTimerEnabled(true);
+            float initial = _gm.TimeRemaining;
+
+            _gm.TickTimer(1f);
+            _gm.TickTimer(1f);
+            _gm.TickTimer(1f);
+
+            Assert.Less(_gm.TimeRemaining, initial, "TimeRemaining should decrease after TickTimer calls");
+        }
+
+        [Test]
+        public void Timer_ExpiryConsumesTurn()
+        {
+            _gm.SetTimerEnabled(true);
+            int initialTurns = _gm.TurnsRemaining;
+            int initialScore = _gm.Score;
+
+            float duration = _gm.GetTimerDurationForTesting();
+            _gm.TickTimer(duration + 0.1f);
+
+            Assert.AreEqual(initialTurns - 1, _gm.TurnsRemaining, "One turn should be consumed on timer expiry");
+            Assert.AreEqual(initialScore, _gm.Score, "Score should not change on timer expiry");
+        }
+
+        [Test]
+        public void Timer_DoesNotTickWhenDisabled()
+        {
+            // Timer is disabled by default — do NOT call SetTimerEnabled(true)
+            int initialTurns = _gm.TurnsRemaining;
+
+            _gm.TickTimer(999f);
+
+            Assert.AreEqual(initialTurns, _gm.TurnsRemaining, "Turns should be unchanged when timer is disabled");
+        }
+
+        [Test]
+        public void ResetGame_ClearsGameOverState()
+        {
+            GameManager gm = BuildGameOverReadyGM();
+            SubmitCaTimes(gm, 10);
+            Assert.IsTrue(gm.IsGameOver, "Pre-condition: game is over");
+
+            gm.ResetGame();
+
+            Assert.IsFalse(gm.IsGameOver, "IsGameOver should be false after ResetGame");
+            Assert.AreEqual(10, gm.TurnsRemaining, "TurnsRemaining should be 10 after ResetGame");
+
+            Object.DestroyImmediate(gm.gameObject);
         }
     }
 }

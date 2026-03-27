@@ -175,5 +175,45 @@ namespace ReelWords.UI
             if (errorText != null)
                 errorText.text = "";
         }
+
+        // ── Game-over panel (fields and full implementation added in T02/T03) ─────
+
+        /// <summary>
+        /// Shows the game-over overlay with final score and high score.
+        /// Full implementation (panel activation, text) is wired in T02.
+        /// </summary>
+        public void ShowGameOver(int score, int highScore)
+        {
+            // Stub — panel fields and body implemented in T02.
+            Debug.Log($"[UIManager] ShowGameOver — score {score}, highScore {highScore}");
+        }
+
+        /// <summary>
+        /// Hides the game-over overlay and re-enables input.
+        /// Full implementation wired in T02.
+        /// </summary>
+        public void HideGameOver()
+        {
+            // Stub — implemented in T02.
+            Debug.Log("[UIManager] HideGameOver");
+        }
+
+        /// <summary>
+        /// Updates the countdown timer display.
+        /// Full implementation (timerText field) wired in T02.
+        /// </summary>
+        public void UpdateTimer(float seconds)
+        {
+            // Stub — implemented in T02.
+        }
+
+        /// <summary>
+        /// Enables or disables the word-input field.
+        /// </summary>
+        public void SetInputInteractable(bool interactable)
+        {
+            if (inputField != null)
+                inputField.interactable = interactable;
+        }
     }
 }

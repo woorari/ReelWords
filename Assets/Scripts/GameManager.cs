@@ -7,8 +7,12 @@ namespace ReelWords
 {
     /// <summary>
     /// Orchestrates the core game loop: word validation, reel advancement, scoring,
-    /// and turn tracking. Contains no UI dependencies — all state is exposed via
-    /// properties and a return-value API so UIManager can drive the display.
+    /// turn tracking, session-end detection, high-score persistence, and the
+    /// optional per-turn countdown timer.
+    ///
+    /// Contains no direct UI dependencies — all state is exposed via properties
+    /// and a return-value API so UIManager can drive the display.
+    ///
     /// Execution order 0 (default): runs after WordValidator (-100) builds the trie.
     /// </summary>
     public class GameManager : MonoBehaviour
@@ -24,10 +28,21 @@ namespace ReelWords
         private int turnsRemaining = 10;
         private int score = 0;
 
+        // ── High-score state ──────────────────────────────────────────────────────
+        private int highScore;
+
+        // ── Timer state ───────────────────────────────────────────────────────────
+        private bool timerEnabled = false;
+        private float timerDuration = 30f;
+        private float timeRemaining;
+
         // ── Public read-only accessors ────────────────────────────────────────────
         public int TurnsRemaining => turnsRemaining;
         public int Score => score;
         public int ReelCount => reels?.Length ?? 0;
+        public bool IsGameOver => turnsRemaining <= 0;
+        public int HighScore => highScore;
+        public float TimeRemaining => timeRemaining;
 
         // ── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -43,6 +58,12 @@ namespace ReelWords
             if (reelIndices == null && reels != null)
                 reelIndices = new int[reels.Length];
 
+            // Load persisted high score
+            highScore = PlayerPrefs.GetInt("HighScore", 0);
+
+            // Initialise timer
+            timeRemaining = timerDuration;
+
             if (uiManager != null)
             {
                 uiManager.UpdateReelDisplay(GetCurrentReelLetters());
@@ -50,7 +71,12 @@ namespace ReelWords
                 uiManager.UpdateTurns(turnsRemaining);
             }
 
-            Debug.Log($"[GameManager] game started — {turnsRemaining} turns, {reels?.Length ?? 0} reels");
+            Debug.Log($"[GameManager] game started — {turnsRemaining} turns, {reels?.Length ?? 0} reels, highScore {highScore}");
+        }
+
+        private void Update()
+        {
+            TickTimer(Time.deltaTime);
         }
 
         // ── Public API ────────────────────────────────────────────────────────────
@@ -75,6 +101,7 @@ namespace ReelWords
         /// <summary>
         /// Attempts to submit <paramref name="word"/> as the player's guess.
         /// Validation order (per D002):
+        ///   0. IsGameOver → immediate rejection, no turn consumed.
         ///   1. Length &lt; 2 → failure.
         ///   2. Letters not available on current reel faces → failure.
         ///   3. Not in dictionary → failure.
@@ -87,6 +114,13 @@ namespace ReelWords
         /// </returns>
         public (bool success, string errorMessage, int wordScore) TrySubmitWord(string word)
         {
+            // (0) Game-over guard
+            if (IsGameOver)
+            {
+                Debug.Log($"[GameManager] TrySubmitWord '{word}': REJECTED — game already over");
+                return (false, "Game over", 0);
+            }
+
             // (a) Length check
             if (string.IsNullOrEmpty(word) || word.Length < 2)
             {
@@ -114,7 +148,25 @@ namespace ReelWords
             score += wordScore;
             turnsRemaining--;
 
+            // Reset timer on successful submission so each new turn gets a full window
+            timeRemaining = timerDuration;
+
             Debug.Log($"[GameManager] TrySubmitWord '{word}': SUCCESS — score +{wordScore} (total {score}), turns left {turnsRemaining}");
+
+            // Check for game-over after consuming the turn
+            if (IsGameOver)
+            {
+                if (score > highScore)
+                {
+                    highScore = score;
+                    PlayerPrefs.SetInt("HighScore", highScore);
+                    PlayerPrefs.Save();
+                    Debug.Log($"[GameManager] New high score: {highScore}");
+                }
+                uiManager?.ShowGameOver(score, highScore);
+                uiManager?.SetInputInteractable(false);
+            }
+
             return (true, "", wordScore);
         }
 
@@ -148,14 +200,86 @@ namespace ReelWords
             }
         }
 
-        /// <summary>Resets all reel indices, score, and turns to their initial values.</summary>
+        /// <summary>Resets all reel indices, score, and turns to their initial values.
+        /// Timer enabled state is preserved (player preference).</summary>
         public void ResetGame()
         {
             if (reelIndices != null)
                 System.Array.Clear(reelIndices, 0, reelIndices.Length);
             score = 0;
             turnsRemaining = 10;
+            timeRemaining = timerDuration;
+            // timerEnabled intentionally not reset — preserve player preference
+
+            // Reload persisted high score so the next game-over shows the latest value
+            highScore = PlayerPrefs.GetInt("HighScore", 0);
+
+            // Refresh all HUD displays
+            uiManager?.HideGameOver();
+            uiManager?.UpdateScore(0);
+            uiManager?.UpdateTurns(turnsRemaining);
+            uiManager?.UpdateReelDisplay(GetCurrentReelLetters());
+            uiManager?.UpdateTimer(timeRemaining);
+
             Debug.Log("[GameManager] ResetGame called — state restored to initial.");
+        }
+
+        // ── Timer subsystem ───────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Enables or disables the per-turn countdown timer.
+        /// Resets <see cref="TimeRemaining"/> to <c>timerDuration</c> immediately.
+        /// </summary>
+        public void SetTimerEnabled(bool enabled)
+        {
+            timerEnabled = enabled;
+            timeRemaining = timerDuration;
+            Debug.Log($"[GameManager] Timer {(enabled ? "enabled" : "disabled")}");
+        }
+
+        /// <summary>
+        /// Advances the countdown by <paramref name="dt"/> seconds.
+        /// Called every frame from Update (and directly by editor tests).
+        /// No-ops when timer is disabled or game is over.
+        /// </summary>
+        internal void TickTimer(float dt)
+        {
+            if (!timerEnabled || IsGameOver) return;
+
+            timeRemaining -= dt;
+
+            if (timeRemaining <= 0)
+            {
+                ConsumeTimerTurn();
+            }
+        }
+
+        /// <summary>
+        /// Consumes one turn due to timer expiry. Adds zero score.
+        /// Updates UI and, if the game just ended, saves high score and shows game-over panel.
+        /// </summary>
+        internal void ConsumeTimerTurn()
+        {
+            turnsRemaining = Mathf.Max(0, turnsRemaining - 1);
+            timeRemaining = timerDuration;
+
+            Debug.Log($"[GameManager] ConsumeTimerTurn — turn expired, turns left {turnsRemaining}");
+
+            if (IsGameOver && score > highScore)
+            {
+                highScore = score;
+                PlayerPrefs.SetInt("HighScore", highScore);
+                PlayerPrefs.Save();
+                Debug.Log($"[GameManager] New high score (timer expiry): {highScore}");
+            }
+
+            uiManager?.UpdateTurns(turnsRemaining);
+            uiManager?.UpdateTimer(timeRemaining);
+
+            if (IsGameOver)
+            {
+                uiManager?.ShowGameOver(score, highScore);
+            }
         }
 
         // ── Test-only internal helpers ────────────────────────────────────────────
@@ -179,5 +303,8 @@ namespace ReelWords
 
         /// <summary>Exposes reelIndices array to editor tests for assertion.</summary>
         internal int[] GetReelIndicesForTesting() => reelIndices;
+
+        /// <summary>Exposes timerDuration to editor tests (for timer-expiry assertions).</summary>
+        internal float GetTimerDurationForTesting() => timerDuration;
     }
 }
