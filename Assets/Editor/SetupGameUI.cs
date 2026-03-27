@@ -201,6 +201,109 @@ namespace ReelWords.Editor
             GameObject uimGO = GetOrCreate("UIManager");
             UIManager uiManager = GetOrAddComponent<UIManager>(uimGO);
 
+            // 10a. GameOverPanel hierarchy ─────────────────────────────────────────
+            GameObject gameOverPanelGO = GetOrCreateChild(canvasGO, "GameOverPanel");
+            SetRectTransform(gameOverPanelGO,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 0), new Vector2(800, 400));
+            Image gameOverImage = GetOrAddComponent<Image>(gameOverPanelGO);
+            gameOverImage.color = new Color(0f, 0f, 0f, 0.85f);
+            gameOverPanelGO.SetActive(false);
+            Debug.Log("[SetupGameUI] GameOverPanel created");
+
+            // FinalScoreText child
+            GameObject finalScoreGO = GetOrCreateChild(gameOverPanelGO, "FinalScoreText");
+            SetRectTransform(finalScoreGO,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 100), new Vector2(700, 60));
+            TextMeshProUGUI finalScoreText = GetOrAddComponent<TextMeshProUGUI>(finalScoreGO);
+            finalScoreText.text = "Score: 0";
+            finalScoreText.fontSize = 48;
+            finalScoreText.alignment = TextAlignmentOptions.Center;
+            finalScoreText.color = Color.white;
+
+            // HighScoreText child
+            GameObject highScoreGO = GetOrCreateChild(gameOverPanelGO, "HighScoreText");
+            SetRectTransform(highScoreGO,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 20), new Vector2(700, 50));
+            TextMeshProUGUI highScoreText = GetOrAddComponent<TextMeshProUGUI>(highScoreGO);
+            highScoreText.text = "High Score: 0";
+            highScoreText.fontSize = 36;
+            highScoreText.alignment = TextAlignmentOptions.Center;
+            highScoreText.color = new Color(1f, 0.85f, 0f, 1f);  // gold
+
+            // PlayAgainButton child
+            GameObject playAgainGO = GetOrCreateChild(gameOverPanelGO, "PlayAgainButton");
+            SetRectTransform(playAgainGO,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, -80), new Vector2(300, 60));
+            Image playAgainImage = GetOrAddComponent<Image>(playAgainGO);
+            playAgainImage.color = new Color(0.2f, 0.8f, 0.2f, 1f);  // green
+            Button playAgainButton = GetOrAddComponent<Button>(playAgainGO);
+
+            // ButtonText child of PlayAgainButton
+            GameObject buttonTextGO = GetOrCreateChild(playAgainGO, "ButtonText");
+            SetRectTransform(buttonTextGO,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 0), new Vector2(280, 50));
+            TextMeshProUGUI buttonText = GetOrAddComponent<TextMeshProUGUI>(buttonTextGO);
+            buttonText.text = "Play Again";
+            buttonText.fontSize = 32;
+            buttonText.alignment = TextAlignmentOptions.Center;
+            buttonText.color = Color.white;
+            Debug.Log("[SetupGameUI] PlayAgainButton created");
+
+            // 10b. TimerText (HUD, top-center) ────────────────────────────────────
+            GameObject timerTextGO = GetOrCreateChild(canvasGO, "TimerText");
+            SetRectTransform(timerTextGO,
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0, -40), new Vector2(200, 60));
+            TextMeshProUGUI timerText = GetOrAddComponent<TextMeshProUGUI>(timerTextGO);
+            timerText.text = "30";
+            timerText.fontSize = 40;
+            timerText.alignment = TextAlignmentOptions.Center;
+            timerText.color = Color.white;
+            timerTextGO.SetActive(false);  // hidden until timer mode enabled
+            Debug.Log("[SetupGameUI] TimerText created");
+
+            // 10c. TimerToggle (bottom-left) ──────────────────────────────────────
+            GameObject timerToggleGO = GetOrCreateChild(canvasGO, "TimerToggle");
+            SetRectTransform(timerToggleGO,
+                new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(120, 40), new Vector2(200, 40));
+            Toggle timerToggle = GetOrAddComponent<Toggle>(timerToggleGO);
+
+            // Background child (required for Unity Toggle structure)
+            GameObject toggleBgGO = GetOrCreateChild(timerToggleGO, "Background");
+            SetRectTransform(toggleBgGO,
+                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(10, 0), new Vector2(20, 20));
+            Image toggleBgImage = GetOrAddComponent<Image>(toggleBgGO);
+            toggleBgImage.color = Color.white;
+
+            // Checkmark child of Background
+            GameObject toggleCheckGO = GetOrCreateChild(toggleBgGO, "Checkmark");
+            SetRectTransform(toggleCheckGO,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, 0), new Vector2(20, 20));
+            Image toggleCheckImage = GetOrAddComponent<Image>(toggleCheckGO);
+            toggleCheckImage.color = new Color(0.2f, 0.8f, 0.2f, 1f);  // green
+
+            // Wire Toggle's targetGraphic and graphic directly on the component
+            timerToggle.targetGraphic = toggleBgImage;
+            timerToggle.graphic = toggleCheckImage;
+
+            // ToggleLabel child of TimerToggle
+            GameObject toggleLabelGO = GetOrCreateChild(timerToggleGO, "ToggleLabel");
+            SetRectTransformFill(toggleLabelGO, new Vector4(30, 0, 0, 0));
+            TextMeshProUGUI toggleLabel = GetOrAddComponent<TextMeshProUGUI>(toggleLabelGO);
+            toggleLabel.text = "Timer";
+            toggleLabel.fontSize = 24;
+            toggleLabel.color = Color.white;
+            toggleLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            Debug.Log("[SetupGameUI] TimerToggle created");
+
             // 11. Wire UIManager fields via SerializedObject ───────────────────────
             using (var so = new SerializedObject(uiManager))
             {
@@ -215,6 +318,15 @@ namespace ReelWords.Editor
                 so.FindProperty("scoreText").objectReferenceValue = scoreText;
                 so.FindProperty("turnsText").objectReferenceValue = turnsText;
                 so.FindProperty("errorText").objectReferenceValue = errorText;
+
+                // New S04 fields: game-over panel and timer UI
+                so.FindProperty("gameOverPanel").objectReferenceValue = gameOverPanelGO;
+                so.FindProperty("finalScoreText").objectReferenceValue = finalScoreText;
+                so.FindProperty("highScoreText").objectReferenceValue = highScoreText;
+                so.FindProperty("playAgainButton").objectReferenceValue = playAgainButton;
+                so.FindProperty("timerText").objectReferenceValue = timerText;
+                so.FindProperty("timerToggle").objectReferenceValue = timerToggle;
+
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
